@@ -19,7 +19,8 @@ import {
   Clock,
   Info,
   ShieldCheck,
-  Sparkles
+  Sparkles,
+  X
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/lib/supabase';
@@ -52,6 +53,22 @@ export default function FarmaciaDashboard({ params }: { params: Promise<{ id: st
   const [showTutorial, setShowTutorial] = useState(false);
   const [tutorialStep, setTutorialStep] = useState(1);
   const [userId, setUserId] = useState<string | null>(null);
+  const isPlusPagosEnabled = process.env.NEXT_PUBLIC_PLUS_PAGOS_ENABLED === 'true';
+  const [showPlusPagosNotice, setShowPlusPagosNotice] = useState(false);
+
+  useEffect(() => {
+    if (isPlusPagosEnabled && typeof window !== 'undefined') {
+      const dismissed = localStorage.getItem('atfar_plus_pagos_banner_dismissed') === 'true';
+      if (!dismissed) setShowPlusPagosNotice(true);
+    }
+  }, [isPlusPagosEnabled]);
+
+  const handleDismissPlusPagosNotice = () => {
+    setShowPlusPagosNotice(false);
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('atfar_plus_pagos_banner_dismissed', 'true');
+    }
+  };
 
   // Modals state
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
@@ -773,6 +790,49 @@ export default function FarmaciaDashboard({ params }: { params: Promise<{ id: st
               Para regularizar: presentá la declaración jurada en <strong>Liquidar y emitir boleta</strong> y pagala desde <strong>Pagos</strong>.
               Si ya pagaste por otro medio, comunicate con ATFAR.
             </p>
+          </div>
+        )}
+
+        {/* Aviso de Botón de Pago Online Habilitado */}
+        {showPlusPagosNotice && (
+          <div className="bg-gradient-to-r from-emerald-50 via-sky-50 to-white border border-emerald-200 rounded-3xl p-5 sm:p-6 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4 relative">
+            <div className="flex items-start gap-3.5 pr-6">
+              <div className="w-11 h-11 rounded-2xl bg-emerald-600 text-white flex items-center justify-center flex-shrink-0 shadow-sm">
+                <CreditCard className="w-5 h-5" />
+              </div>
+              <div className="space-y-1">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="text-[10px] font-black uppercase tracking-widest px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200">
+                    Nuevo · Banco Santa Fe / Plus Pagos
+                  </span>
+                  <h3 className="text-base font-black text-slate-900">
+                    ¡Ya está disponible el pago online de aportes!
+                  </h3>
+                </div>
+                <p className="text-xs sm:text-sm text-slate-600 font-medium leading-relaxed">
+                  Ahora podés abonar tus boletas al instante con tarjeta de débito, crédito o billeteras virtuales desde la sección <strong>Pagos</strong>, con acreditación automática y sin necesidad de subir comprobante.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 flex-shrink-0">
+              <Link
+                href={`/farmacia/${pharmacyId}/pagos`}
+                className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 text-white hover:bg-emerald-700 text-xs font-black uppercase tracking-wider transition-all shadow-sm"
+              >
+                <span>Ir a Pagar Online</span>
+                <ArrowRight className="w-4 h-4" />
+              </Link>
+              <button
+                type="button"
+                onClick={handleDismissPlusPagosNotice}
+                className="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+                title="Ocultar aviso"
+                aria-label="Ocultar aviso de pago online"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
           </div>
         )}
 

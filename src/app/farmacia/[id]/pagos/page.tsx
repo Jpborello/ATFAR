@@ -554,6 +554,30 @@ export default function PagosPage({ params }: { params: Promise<{ id: string }> 
       {/* Main Container */}
       <main className="max-w-6xl w-full mx-auto p-4 sm:p-6 lg:p-8 space-y-8">
 
+        {/* Aviso de Botón de Pago Online Habilitado */}
+        {isPlusPagosEnabled && (
+          <div className="bg-gradient-to-r from-emerald-50 via-sky-50 to-white border border-emerald-200/90 rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex items-start sm:items-center gap-3.5">
+              <div className="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center flex-shrink-0 shadow-xs">
+                <CreditCard className="w-5 h-5" />
+              </div>
+              <div className="space-y-0.5">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="text-[10px] font-black uppercase tracking-widest px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 border border-emerald-200">
+                    Nuevo · Plus Pagos
+                  </span>
+                  <h3 className="text-sm font-black text-slate-900">
+                    ¡Ya podés pagar tus boletas online al instante con Banco Santa Fe!
+                  </h3>
+                </div>
+                <p className="text-xs text-slate-600 font-medium leading-relaxed">
+                  Hacé clic en <strong>Pagar</strong> sobre cualquier boleta impaga y elegí <strong>Pago Online</strong> para abonar con débito, crédito o billeteras virtuales con acreditación automática (sin subir comprobante).
+                </p>
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* Account balance card */}
         <div className="bg-card border border-border rounded-3xl p-6 sm:p-8 shadow-premium glass flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div className="flex items-center gap-4">
