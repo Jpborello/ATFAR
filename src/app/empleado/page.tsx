@@ -12,7 +12,8 @@ import {
   ArrowRight,
   Loader2,
   Calendar,
-  HeartHandshake
+  HeartHandshake,
+  Gift
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import SupportContact from '@/components/shared/SupportContact';
@@ -26,6 +27,7 @@ interface BenefitRequest {
 
 const BENEFIT_LABELS: Record<string, string> = {
   utiles_escolares_2026: 'Entrega de Útiles Escolares 2026',
+  cajas_navidenas_2026: 'Caja Navideña 2026',
 };
 
 export default function EmpleadoPortalPage() {
@@ -234,6 +236,16 @@ export default function EmpleadoPortalPage() {
                   <div className="flex items-center gap-2.5">
                     <FileText className="w-4.5 h-4.5 text-secondary" />
                     <span>Ver y Calcular Escalas Salariales</span>
+                  </div>
+                  <ArrowRight className="w-4 h-4 text-muted-foreground group-hover:translate-x-0.5 transition-transform" />
+                </Link>
+                <Link
+                  href="/cajas-navidenas"
+                  className="flex items-center justify-between p-3.5 rounded-xl border border-border bg-card/40 hover:bg-muted/10 transition-all text-xs font-semibold group"
+                >
+                  <div className="flex items-center gap-2.5">
+                    <Gift className="w-4.5 h-4.5 text-emerald-600" />
+                    <span>Inscribirme a Caja Navideña 2026</span>
                   </div>
                   <ArrowRight className="w-4 h-4 text-muted-foreground group-hover:translate-x-0.5 transition-transform" />
                 </Link>

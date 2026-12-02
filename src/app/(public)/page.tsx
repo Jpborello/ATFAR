@@ -19,7 +19,8 @@ import {
   Ribbon,
   X,
   Trophy,
-  Bike
+  Bike,
+  Gift
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import GanadorasSorteoModal from '@/components/sorteo/GanadorasSorteoModal';
@@ -192,6 +193,12 @@ export default function HomePage() {
   ];
 
   const benefits = [
+    {
+      title: 'Cajas Navideñas 2026',
+      description: 'Inscripción online para afiliados con recibo de sueldo para el beneficio de fin de año.',
+      icon: Gift,
+      href: '/cajas-navidenas',
+    },
     {
       title: 'Kit de Útiles Escolares',
       description: 'Entrega anual gratuita de mochilas y útiles escolares para los hijos de los afiliados.',
@@ -455,6 +462,69 @@ export default function HomePage() {
         </div>
       </section>
       )}
+
+      {/* Beneficios Activos: Cajas Navideñas 2026 & Útiles Escolares */}
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 -mt-6">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          {/* Banner Principal: Cajas Navideñas 2026 */}
+          <Link
+            href="/cajas-navidenas"
+            className="lg:col-span-7 group relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#0b4630] via-[#0f5e40] to-[#083323] text-white p-6 sm:p-8 shadow-premium hover:shadow-premium-lg transition-all flex flex-col justify-between gap-6 border border-emerald-700/40"
+          >
+            <div className="absolute -right-10 -top-10 w-48 h-48 rounded-full bg-amber-400/15 blur-2xl pointer-events-none group-hover:bg-amber-400/25 transition-colors" />
+            <div className="relative space-y-3">
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-400/20 border border-amber-300/30 text-amber-200 text-[10px] font-black uppercase tracking-widest w-fit">
+                <Sparkles className="w-3 h-3 text-amber-300" />
+                <span>Inscripción Abierta • Fin de Año 2026</span>
+              </div>
+              <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
+                Cajas Navideñas ATFAR 2026
+              </h2>
+              <p className="text-sm text-emerald-100/90 leading-relaxed font-medium max-w-xl">
+                Si sos trabajador afiliado, anotate con tu Nombre, Apellido, DNI, Farmacia, Localidad y Recibo de Sueldo. Retiro a partir del <strong>miércoles 16/12 en calle Entre Ríos 3324, de 09:00 a 15:00 hs</strong>.
+              </p>
+            </div>
+            <div className="relative flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-white/15">
+              <span className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-amber-400 text-slate-950 text-xs font-extrabold uppercase tracking-wider group-hover:bg-amber-300 transition-colors shadow-sm">
+                <Gift className="w-4 h-4" />
+                <span>Registrarme para la Caja</span>
+                <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
+              </span>
+              <span className="text-[11px] font-semibold text-emerald-200/80">
+                Exclusivo afiliados registrados
+              </span>
+            </div>
+          </Link>
+
+          {/* Banner Secundario: Útiles Escolares 2026 */}
+          <Link
+            href="/utiles"
+            className="lg:col-span-5 group relative overflow-hidden rounded-3xl bg-card border border-border hover:border-secondary/60 p-6 sm:p-8 shadow-premium hover:shadow-premium-lg transition-all flex flex-col justify-between gap-6"
+          >
+            <div className="space-y-3">
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-secondary/10 border border-secondary/20 text-secondary text-[10px] font-black uppercase tracking-widest w-fit">
+                <GraduationCap className="w-3.5 h-3.5" />
+                <span>Beneficio Escolar</span>
+              </div>
+              <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight text-[#0f172a]">
+                Kit de Útiles Escolares
+              </h2>
+              <p className="text-sm text-slate-600 leading-relaxed font-medium">
+                Solicitá mochilas y útiles para tus hijos adjuntando tu recibo de sueldo, DNI del niño/a y la constancia escolar.
+              </p>
+            </div>
+            <div className="flex items-center justify-between pt-2 border-t border-border">
+              <span className="inline-flex items-center gap-2 text-xs font-extrabold text-secondary uppercase tracking-wider group-hover:text-primary transition-colors">
+                <span>Solicitar Útiles</span>
+                <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
+              </span>
+              <span className="text-[11px] font-semibold text-muted-foreground">
+                Preescolar, Primaria y Secundaria
+              </span>
+            </div>
+          </Link>
+        </div>
+      </section>
 
       {/* Sorteo Día de la Madre — Ganadoras Oficiales (dura 1 semana) */}
       {isGanadorasActive && (

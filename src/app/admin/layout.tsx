@@ -22,6 +22,7 @@ import {
   Bell,
   Search,
   Gift,
+  PackageCheck,
   HardDriveDownload,
   Wallet
 } from 'lucide-react';
@@ -91,6 +92,7 @@ export default function AdminLayout({
     { label: 'Control de Pagos', href: '/admin/pagos', icon: Wallet },
     { label: 'Declaraciones Pendientes', href: '/admin/declaraciones', icon: ClipboardCheck },
     { label: 'Útiles Escolares', href: '/admin/utiles', icon: GraduationCap },
+    { label: 'Cajas Navideñas', href: '/admin/cajas-navidenas', icon: PackageCheck },
     { label: 'Bolsa de Empleo', href: '/admin/empleo', icon: Briefcase },
     { label: 'Sorteo Día de la Madre', href: '/admin/sorteo', icon: Gift },
     { label: 'Novedades y Escalas', href: '/admin/escalas', icon: FileText },
@@ -199,7 +201,7 @@ export default function AdminLayout({
         <header className="bg-card border-b border-border/80 px-6 py-4 flex items-center justify-between shadow-premium z-20">
           <div className="flex items-center gap-4">
             <span className="text-xs font-bold text-muted-foreground hidden sm:inline">
-              Administración / {pathname === '/admin' ? 'Vista General' : pathname.includes('/declaraciones') ? 'Declaraciones Pendientes' : pathname.includes('/farmacias') ? 'Farmacias' : pathname.includes('/pagos') ? 'Control de Pagos' : pathname.includes('/utiles') ? 'Útiles' : 'Gestión'}
+              Administración / {pathname === '/admin' ? 'Vista General' : pathname.includes('/declaraciones') ? 'Declaraciones Pendientes' : pathname.includes('/farmacias') ? 'Farmacias' : pathname.includes('/pagos') ? 'Control de Pagos' : pathname.includes('/utiles') ? 'Útiles' : pathname.includes('/cajas-navidenas') ? 'Cajas Navideñas' : 'Gestión'}
             </span>
           </div>
 

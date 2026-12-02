@@ -5,27 +5,34 @@ import { GraduationCap, Upload, Send, CheckCircle, AlertCircle, FileText, Plus, 
 import Link from 'next/link';
 import { toast } from 'sonner';
 import { supabase } from '@/lib/supabase';
+import { convertFileToWebp } from '@/lib/fileToWebp';
 
 interface ChildRequest {
   fullName: string;
+  dni: string;
   age: string;
   schoolLevel: 'preescolar' | 'primaria' | 'secundaria' | '';
+  dniFile: File | null;
+  certificateFile: File | null;
 }
 
 export default function UtilesPage() {
   const [affiliateData, setAffiliateData] = useState({
     fullName: '',
-    cuil: '',
+    dni: '',
+    pharmacyName: '',
+    pharmacyLocality: '',
     email: '',
     phone: '',
   });
 
   const [childrenList, setChildrenList] = useState<ChildRequest[]>([
-    { fullName: '', age: '', schoolLevel: '' }
+    { fullName: '', dni: '', age: '', schoolLevel: '', dniFile: null, certificateFile: null }
   ]);
 
   const [receiptFile, setReceiptFile] = useState<File | null>(null);
   const [loading, setLoading] = useState(false);
+  const [convertingFiles, setConvertingFiles] = useState(false);
   const [status, setStatus] = useState<'idle' | 'success' | 'error'>('idle');
   const [errorMessage, setErrorMessage] = useState('');
 
@@ -60,7 +67,7 @@ export default function UtilesPage() {
     setAffiliateData((prev) => ({ ...prev, [name]: value }));
   };
 
-  const handleChildChange = (index: number, field: keyof ChildRequest, value: string) => {
+  const handleChildChange = (index: number, field: 'fullName' | 'dni' | 'age' | 'schoolLevel', value: string) => {
     setChildrenList((prev) => {
       const updated = [...prev];
       updated[index] = { ...updated[index], [field]: value };
@@ -68,8 +75,33 @@ export default function UtilesPage() {
     });
   };
 
+  const handleChildFileChange = (
+    index: number,
+    fileField: 'dniFile' | 'certificateFile',
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    if (e.target.files && e.target.files[0]) {
+      const file = e.target.files[0];
+      const validTypes = ['application/pdf', 'image/jpeg', 'image/png', 'image/jpg', 'image/webp'];
+      const isPdfByExt = file.name.toLowerCase().endsWith('.pdf');
+      if (!validTypes.includes(file.type) && !isPdfByExt) {
+        toast.warning('Formato inválido. Subí un PDF o imagen (JPG, PNG, WEBP).');
+        return;
+      }
+      if (file.size > 10 * 1024 * 1024) {
+        toast.warning('El archivo supera el límite de 10 MB.');
+        return;
+      }
+      setChildrenList((prev) => {
+        const updated = [...prev];
+        updated[index] = { ...updated[index], [fileField]: file };
+        return updated;
+      });
+    }
+  };
+
   const addChild = () => {
-    setChildrenList((prev) => [...prev, { fullName: '', age: '', schoolLevel: '' }]);
+    setChildrenList((prev) => [...prev, { fullName: '', dni: '', age: '', schoolLevel: '', dniFile: null, certificateFile: null }]);
   };
 
   const removeChild = (index: number) => {
@@ -80,13 +112,14 @@ export default function UtilesPage() {
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
       const file = e.target.files[0];
-      const validTypes = ['application/pdf', 'image/jpeg', 'image/png', 'image/jpg'];
-      if (!validTypes.includes(file.type)) {
-        toast.warning('Formato de archivo inválido. Subí un archivo PDF o una imagen (JPG, PNG).');
+      const validTypes = ['application/pdf', 'image/jpeg', 'image/png', 'image/jpg', 'image/webp'];
+      const isPdfByExt = file.name.toLowerCase().endsWith('.pdf');
+      if (!validTypes.includes(file.type) && !isPdfByExt) {
+        toast.warning('Formato de archivo inválido. Subí un archivo PDF o una imagen (JPG, PNG, WEBP).');
         return;
       }
-      if (file.size > 5 * 1024 * 1024) { // 5MB limit
-        toast.warning('El archivo supera el límite de 5MB.');
+      if (file.size > 10 * 1024 * 1024) { // 10MB limit before webp optimization
+        toast.warning('El archivo supera el límite de 10 MB.');
         return;
       }
       setReceiptFile(file);
@@ -104,9 +137,11 @@ export default function UtilesPage() {
       return;
     }
 
-    const invalidChildren = childrenList.some(child => !child.fullName || !child.age || !child.schoolLevel);
+    const invalidChildren = childrenList.some(
+      child => !child.fullName || !child.dni || !child.age || !child.schoolLevel || !child.dniFile || !child.certificateFile
+    );
     if (invalidChildren) {
-      toast.warning('Completá los datos de todos los hijos registrados.');
+      toast.warning('Completá todos los datos de cada hijo y adjuntá su DNI y constancia escolar.');
       return;
     }
 
@@ -123,31 +158,76 @@ export default function UtilesPage() {
         console.warn('Supabase not configured, simulating request.');
         await new Promise((resolve) => setTimeout(resolve, 2000));
         setStatus('success');
-        setAffiliateData({ fullName: '', cuil: '', email: '', phone: '' });
-        setChildrenList([{ fullName: '', age: '', schoolLevel: '' }]);
+        setAffiliateData({ fullName: '', dni: '', pharmacyName: '', pharmacyLocality: '', email: '', phone: '' });
+        setChildrenList([{ fullName: '', dni: '', age: '', schoolLevel: '', dniFile: null, certificateFile: null }]);
         setReceiptFile(null);
         setLoading(false);
         return;
       }
 
-      // 1. Upload receipt to storage bucket 'receipts'
-      const fileExt = receiptFile.name.split('.').pop();
-      const fileName = `${Date.now()}-${Math.random().toString(36).substring(2, 15)}.${fileExt}`;
+      // 1. Convertir recibo de sueldo, DNI de hijos y constancias escolares a .webp en el cliente
+      setConvertingFiles(true);
+      const webpReceipt = await convertFileToWebp(receiptFile);
+
+      const childrenWithUrls = await Promise.all(
+        childrenList.map(async (child, idx) => {
+          const [webpDni, webpCert] = await Promise.all([
+            convertFileToWebp(child.dniFile!),
+            convertFileToWebp(child.certificateFile!),
+          ]);
+
+          const dniName = `${Date.now()}-${idx}-${Math.random().toString(36).substring(2, 10)}.webp`;
+          const dniPath = `utiles-dni/${dniName}`;
+          const { error: dniUploadError } = await supabase.storage
+            .from('receipts')
+            .upload(dniPath, webpDni, { contentType: 'image/webp' });
+          if (dniUploadError) {
+            throw new Error(`Error al subir DNI de ${child.fullName}: ${dniUploadError.message}`);
+          }
+          const { data: { publicUrl: dniUrl } } = supabase.storage
+            .from('receipts')
+            .getPublicUrl(dniPath);
+
+          const certName = `${Date.now()}-${idx}-${Math.random().toString(36).substring(2, 10)}.webp`;
+          const certPath = `utiles-constancias/${certName}`;
+          const { error: certUploadError } = await supabase.storage
+            .from('receipts')
+            .upload(certPath, webpCert, { contentType: 'image/webp' });
+          if (certUploadError) {
+            throw new Error(`Error al subir constancia escolar de ${child.fullName}: ${certUploadError.message}`);
+          }
+          const { data: { publicUrl: certUrl } } = supabase.storage
+            .from('receipts')
+            .getPublicUrl(certPath);
+
+          return {
+            fullName: child.fullName,
+            dni: child.dni,
+            age: child.age,
+            schoolLevel: child.schoolLevel,
+            dniUrl,
+            certificateUrl: certUrl,
+          };
+        })
+      );
+      setConvertingFiles(false);
+
+      // 2. Upload converted .webp receipt to storage bucket 'receipts'
+      const fileName = `${Date.now()}-${Math.random().toString(36).substring(2, 15)}.webp`;
       const filePath = `receipts/${fileName}`;
 
       const { error: uploadError } = await supabase.storage
         .from('receipts')
-        .upload(filePath, receiptFile);
+        .upload(filePath, webpReceipt, { contentType: 'image/webp' });
 
       if (uploadError) throw new Error(`Error al subir comprobante: ${uploadError.message}`);
 
-      // 2. Get Public URL
+      // 3. Get Public URL
       const { data: { publicUrl } } = supabase.storage
         .from('receipts')
         .getPublicUrl(filePath);
 
-      // 3. Create benefit request in Supabase 'benefit_requests'
-      // Note: In database, we can store details in metadata column or create multiple rows
+      // 4. Create benefit request in Supabase 'benefit_requests'
       const { error: insertError } = await supabase
         .from('benefit_requests')
         .insert({
@@ -155,24 +235,26 @@ export default function UtilesPage() {
           benefit_type: 'utiles_escolares_2026',
           status: 'pending',
           attachment_url: publicUrl,
-          // Custom fields can be stored in metadata o JSONB
           metadata: {
-            affiliate_cuil: affiliateData.cuil,
+            affiliate_dni: affiliateData.dni,
             affiliate_name: affiliateData.fullName,
             affiliate_email: affiliateData.email,
             affiliate_phone: affiliateData.phone,
-            children: childrenList,
+            pharmacy_name: affiliateData.pharmacyName,
+            pharmacy_locality: affiliateData.pharmacyLocality,
+            children: childrenWithUrls,
           }
         });
 
       if (insertError) throw new Error(`Error al registrar la solicitud: ${insertError.message}`);
 
       setStatus('success');
-      setAffiliateData({ fullName: '', cuil: '', email: '', phone: '' });
-      setChildrenList([{ fullName: '', age: '', schoolLevel: '' }]);
+      setAffiliateData({ fullName: '', dni: '', pharmacyName: '', pharmacyLocality: '', email: '', phone: '' });
+      setChildrenList([{ fullName: '', dni: '', age: '', schoolLevel: '', dniFile: null, certificateFile: null }]);
       setReceiptFile(null);
     } catch (error: unknown) {
       console.error(error);
+      setConvertingFiles(false);
       const msg = error instanceof Error ? error.message : 'Error al procesar la solicitud.';
       setErrorMessage(msg);
       setStatus('error');
@@ -250,9 +332,9 @@ export default function UtilesPage() {
                 <h3 className="font-bold text-lg text-foreground">Requisitos obligatorios</h3>
                 <ul className="space-y-3 text-xs text-muted-foreground leading-relaxed list-disc list-inside">
                   <li>Estar afiliado activo a ATFAR Rosario.</li>
-                  <li>Adjuntar último recibo de sueldo (PDF o foto clara).</li>
+                  <li>Adjuntar último recibo de sueldo (PDF o imagen).</li>
+                  <li>Adjuntar DNI del niño/a en edad escolar y constancia que acredite asistencia/cursado.</li>
                   <li>Los kits cubren niveles: Preescolar (sala de 4 y 5), Primaria (1° a 7° grado) y Secundaria (1° a 5°/6° año).</li>
-                  <li>Las entregas se coordinan antes del inicio escolar en Febrero/Marzo 2026.</li>
                 </ul>
               </div>
             </div>
@@ -290,17 +372,50 @@ export default function UtilesPage() {
                     />
                   </div>
                   <div className="space-y-2">
-                    <label htmlFor="cuil" className="text-sm font-semibold text-foreground">
-                      CUIL del Afiliado *
+                    <label htmlFor="dni" className="text-sm font-semibold text-foreground">
+                      D.N.I. del Titular *
                     </label>
                     <input
                       type="text"
-                      id="cuil"
-                      name="cuil"
+                      id="dni"
+                      name="dni"
                       required
-                      value={affiliateData.cuil}
+                      value={affiliateData.dni}
                       onChange={handleAffiliateChange}
-                      placeholder="Ej. 27304445556"
+                      placeholder="Ej. 30444555"
+                      className="w-full px-4 py-3 rounded-xl border border-border bg-background focus:outline-none focus:ring-2 focus:ring-secondary/55 text-sm transition-all"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <label htmlFor="pharmacyName" className="text-sm font-semibold text-foreground">
+                      Farmacia donde Trabaja *
+                    </label>
+                    <input
+                      type="text"
+                      id="pharmacyName"
+                      name="pharmacyName"
+                      required
+                      value={affiliateData.pharmacyName}
+                      onChange={handleAffiliateChange}
+                      placeholder="Ej. Farmacia San Martín"
+                      className="w-full px-4 py-3 rounded-xl border border-border bg-background focus:outline-none focus:ring-2 focus:ring-secondary/55 text-sm transition-all"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <label htmlFor="pharmacyLocality" className="text-sm font-semibold text-foreground">
+                      Localidad *
+                    </label>
+                    <input
+                      type="text"
+                      id="pharmacyLocality"
+                      name="pharmacyLocality"
+                      required
+                      value={affiliateData.pharmacyLocality}
+                      onChange={handleAffiliateChange}
+                      placeholder="Ej. Rosario"
                       className="w-full px-4 py-3 rounded-xl border border-border bg-background focus:outline-none focus:ring-2 focus:ring-secondary/55 text-sm transition-all"
                     />
                   </div>
@@ -378,7 +493,7 @@ export default function UtilesPage() {
                     </span>
 
                     <div className="grid grid-cols-1 sm:grid-cols-12 gap-4">
-                      <div className="sm:col-span-6 space-y-2">
+                      <div className="sm:col-span-5 space-y-2">
                         <label className="text-xs font-semibold text-foreground">
                           Nombre y Apellido del Hijo *
                         </label>
@@ -391,7 +506,20 @@ export default function UtilesPage() {
                           className="w-full px-4 py-2.5 rounded-xl border border-border bg-background focus:outline-none focus:ring-2 focus:ring-teal-500/50 text-sm transition-all"
                         />
                       </div>
-                      <div className="sm:col-span-2 space-y-2">
+                      <div className="sm:col-span-3 space-y-2">
+                        <label className="text-xs font-semibold text-foreground">
+                          D.N.I. del Hijo *
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          value={child.dni}
+                          onChange={(e) => handleChildChange(index, 'dni', e.target.value)}
+                          placeholder="Ej. 48123456"
+                          className="w-full px-3 py-2.5 rounded-xl border border-border bg-background focus:outline-none focus:ring-2 focus:ring-teal-500/50 text-sm transition-all"
+                        />
+                      </div>
+                      <div className="sm:col-span-1 space-y-2">
                         <label className="text-xs font-semibold text-foreground">
                           Edad *
                         </label>
@@ -402,11 +530,11 @@ export default function UtilesPage() {
                           max={18}
                           value={child.age}
                           onChange={(e) => handleChildChange(index, 'age', e.target.value)}
-                          placeholder="Ej. 7"
-                          className="w-full px-3 py-2.5 rounded-xl border border-border bg-background focus:outline-none focus:ring-2 focus:ring-teal-500/50 text-sm transition-all text-center"
+                          placeholder="7"
+                          className="w-full px-2 py-2.5 rounded-xl border border-border bg-background focus:outline-none focus:ring-2 focus:ring-teal-500/50 text-sm transition-all text-center"
                         />
                       </div>
-                      <div className="sm:col-span-4 space-y-2">
+                      <div className="sm:col-span-3 space-y-2">
                         <label className="text-xs font-semibold text-foreground">
                           Nivel Escolar *
                         </label>
@@ -414,13 +542,70 @@ export default function UtilesPage() {
                           required
                           value={child.schoolLevel}
                           onChange={(e) => handleChildChange(index, 'schoolLevel', e.target.value as 'preescolar' | 'primaria' | 'secundaria')}
-                          className="w-full px-4 py-2.5 rounded-xl border border-border bg-background focus:outline-none focus:ring-2 focus:ring-teal-500/50 text-sm transition-all"
+                          className="w-full px-3 py-2.5 rounded-xl border border-border bg-background focus:outline-none focus:ring-2 focus:ring-teal-500/50 text-sm transition-all"
                         >
                           <option value="">Seleccionar...</option>
                           <option value="preescolar">Preescolar (4 y 5 años)</option>
                           <option value="primaria">Primaria (1° a 7° grado)</option>
                           <option value="secundaria">Secundaria (1° a 6° año)</option>
                         </select>
+                      </div>
+                    </div>
+
+                    {/* DNI del Hijo + Constancia Escolar */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-border/60">
+                      <div className="space-y-2">
+                        <label className="text-xs font-semibold text-foreground block">
+                          Foto o PDF del D.N.I. del Niño/a *
+                        </label>
+                        <div className="border-2 border-dashed border-border rounded-xl p-4 text-center hover:border-teal-500/60 hover:bg-muted/10 transition-all cursor-pointer relative group bg-background/60">
+                          <input
+                            type="file"
+                            accept=".pdf,image/png,image/jpeg,image/webp"
+                            onChange={(e) => handleChildFileChange(index, 'dniFile', e)}
+                            className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                          />
+                          <div className="flex flex-col items-center justify-center gap-1.5">
+                            <Upload className="w-4 h-4 text-teal-600 dark:text-teal-400" />
+                            {child.dniFile ? (
+                              <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 flex items-center gap-1.5 truncate max-w-full">
+                                <FileText className="w-4 h-4 flex-shrink-0" />
+                                <span className="truncate">{child.dniFile.name}</span>
+                              </span>
+                            ) : (
+                              <span className="text-[11px] font-medium text-muted-foreground">
+                                Adjuntar DNI del hijo/a (PDF o imagen → .webp)
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="space-y-2">
+                        <label className="text-xs font-semibold text-foreground block">
+                          Constancia Escolar (Asistencia / Cursado) *
+                        </label>
+                        <div className="border-2 border-dashed border-border rounded-xl p-4 text-center hover:border-teal-500/60 hover:bg-muted/10 transition-all cursor-pointer relative group bg-background/60">
+                          <input
+                            type="file"
+                            accept=".pdf,image/png,image/jpeg,image/webp"
+                            onChange={(e) => handleChildFileChange(index, 'certificateFile', e)}
+                            className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                          />
+                          <div className="flex flex-col items-center justify-center gap-1.5">
+                            <Upload className="w-4 h-4 text-teal-600 dark:text-teal-400" />
+                            {child.certificateFile ? (
+                              <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 flex items-center gap-1.5 truncate max-w-full">
+                                <FileText className="w-4 h-4 flex-shrink-0" />
+                                <span className="truncate">{child.certificateFile.name}</span>
+                              </span>
+                            ) : (
+                              <span className="text-[11px] font-medium text-muted-foreground">
+                                Adjuntar constancia escolar (PDF o imagen → .webp)
+                              </span>
+                            )}
+                          </div>
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -441,7 +626,7 @@ export default function UtilesPage() {
                   <div className="border-2 border-dashed border-border rounded-xl p-6 text-center hover:border-secondary/60 hover:bg-muted/10 transition-all cursor-pointer relative group">
                     <input
                       type="file"
-                      accept=".pdf,image/png,image/jpeg"
+                      accept=".pdf,image/png,image/jpeg,image/webp"
                       onChange={handleFileChange}
                       className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
                     />
@@ -459,7 +644,7 @@ export default function UtilesPage() {
                           <p className="text-sm font-semibold text-foreground">
                             Hacé clic para buscar o arrastrá tu comprobante acá
                           </p>
-                          <p className="text-xs text-muted-foreground">PDF, JPG o PNG de hasta 5 MB</p>
+                          <p className="text-xs text-muted-foreground">PDF, JPG, PNG o WEBP hasta 10 MB (se optimiza automáticamente a .webp)</p>
                         </>
                       )}
                     </div>
@@ -476,7 +661,7 @@ export default function UtilesPage() {
                   {loading ? (
                     <>
                       <div className="w-5 h-5 border-2 border-primary-foreground border-t-transparent rounded-full animate-spin mr-2" />
-                      Procesando Solicitud...
+                      {convertingFiles ? 'Optimizando archivos a .webp...' : 'Procesando Solicitud...'}
                     </>
                   ) : (
                     <>

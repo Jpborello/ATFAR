@@ -117,15 +117,23 @@ export interface DdjjDetail {
 
 export interface BenefitRequestChild {
   fullName: string;
+  dni?: string;
   age: string;
   schoolLevel: string;
+  dniUrl?: string;
+  certificateUrl?: string;
 }
 
 export interface BenefitRequestMetadata {
   affiliate_name?: string;
+  affiliate_dni?: string;
   affiliate_cuil?: string;
   affiliate_email?: string;
   affiliate_phone?: string;
+  pharmacy_name?: string;
+  pharmacy_locality?: string;
+  pharmacy_address?: string;
+  pharmacy_cuit?: string;
   children?: BenefitRequestChild[];
 }
 

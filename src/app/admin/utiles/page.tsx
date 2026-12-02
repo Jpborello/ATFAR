@@ -89,16 +89,28 @@ export default function AdminUtilesPage() {
 
       if (error) throw error;
 
-      // Try deleting the attachment from storage if present
-      if (attachmentUrl) {
+      // Try deleting the attachment and children files (DNI & certificates) from storage if present
+      const urlsToRemove: string[] = [];
+      if (attachmentUrl) urlsToRemove.push(attachmentUrl);
+      const targetReq = requests.find(r => r.id === id);
+      targetReq?.metadata?.children?.forEach(child => {
+        if (child.dniUrl) urlsToRemove.push(child.dniUrl);
+        if (child.certificateUrl) urlsToRemove.push(child.certificateUrl);
+      });
+
+      if (urlsToRemove.length > 0) {
         try {
-          const urlParts = attachmentUrl.split('/receipts/');
-          if (urlParts.length > 1) {
-            const filePath = decodeURIComponent(urlParts[1]);
-            await supabase.storage.from('receipts').remove([filePath]);
+          const paths = urlsToRemove
+            .map(url => {
+              const parts = url.split('/receipts/');
+              return parts.length > 1 ? decodeURIComponent(parts[1]) : null;
+            })
+            .filter((p): p is string => Boolean(p));
+          if (paths.length > 0) {
+            await supabase.storage.from('receipts').remove(paths);
           }
         } catch (storeErr) {
-          console.error('Error deleting file from storage:', storeErr);
+          console.error('Error deleting files from storage:', storeErr);
         }
       }
 
@@ -122,15 +134,19 @@ export default function AdminUtilesPage() {
 
   const filteredRequests = requests.filter(req => {
     const name = req.metadata?.affiliate_name || '';
-    const cuil = req.metadata?.affiliate_cuil || '';
+    const dniOrCuil = req.metadata?.affiliate_dni || req.metadata?.affiliate_cuil || '';
     const email = req.metadata?.affiliate_email || '';
     const phone = req.metadata?.affiliate_phone || '';
+    const pharmacy = req.metadata?.pharmacy_name || '';
+    const locality = req.metadata?.pharmacy_locality || '';
     
     const matchesSearch = 
       name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      cuil.includes(searchQuery) ||
+      dniOrCuil.includes(searchQuery) ||
       email.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      phone.includes(searchQuery);
+      phone.includes(searchQuery) ||
+      pharmacy.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      locality.toLowerCase().includes(searchQuery.toLowerCase());
 
     const matchesStatus = filterStatus === 'all' || req.status === filterStatus;
 
@@ -254,7 +270,8 @@ export default function AdminUtilesPage() {
                         {req.metadata?.affiliate_name || 'Sin Nombre'}
                       </span>
                       <span className="text-[10px] text-muted-foreground block font-sans">
-                        CUIL: {req.metadata?.affiliate_cuil || '---'}
+                        DNI: {req.metadata?.affiliate_dni || req.metadata?.affiliate_cuil || '---'}
+                        {req.metadata?.pharmacy_name ? ` • ${req.metadata.pharmacy_name}` : ''}
                       </span>
                     </td>
                     <td className="py-4.5 px-6">
@@ -343,8 +360,18 @@ export default function AdminUtilesPage() {
                     <span className="text-xs font-bold text-foreground block">{selectedRequest.metadata?.affiliate_name}</span>
                   </div>
                   <div>
-                    <span className="text-[10px] text-muted-foreground block">CUIL</span>
-                    <span className="text-xs font-bold text-foreground block font-sans">{selectedRequest.metadata?.affiliate_cuil}</span>
+                    <span className="text-[10px] text-muted-foreground block">DNI / CUIL</span>
+                    <span className="text-xs font-bold text-foreground block font-sans">
+                      {selectedRequest.metadata?.affiliate_dni || selectedRequest.metadata?.affiliate_cuil || '---'}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-[10px] text-muted-foreground block">Farmacia y Localidad</span>
+                    <span className="text-xs font-bold text-foreground block">
+                      {selectedRequest.metadata?.pharmacy_name
+                        ? `${selectedRequest.metadata.pharmacy_name}${selectedRequest.metadata.pharmacy_locality ? ` (${selectedRequest.metadata.pharmacy_locality})` : ''}`
+                        : '---'}
+                    </span>
                   </div>
                   <div>
                     <span className="text-[10px] text-muted-foreground block">Email</span>
@@ -364,15 +391,43 @@ export default function AdminUtilesPage() {
                   {selectedRequest.metadata?.children?.map((child, idx) => (
                     <div 
                       key={idx}
-                      className="flex items-center justify-between border border-border/80 rounded-xl p-3 bg-card hover:bg-muted/10 transition-colors"
+                      className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border border-border/80 rounded-xl p-3 bg-card hover:bg-muted/10 transition-colors"
                     >
                       <div className="space-y-0.5">
                         <span className="text-xs font-bold text-foreground block">{child.fullName}</span>
-                        <span className="text-[10px] text-muted-foreground block font-sans">{child.age} años</span>
+                        <span className="text-[10px] text-muted-foreground block font-sans">
+                          {child.dni ? `DNI ${child.dni} • ` : ''}{child.age} años
+                        </span>
                       </div>
-                      <span className="px-2.5 py-0.5 rounded-full bg-primary/10 text-primary text-[9px] font-extrabold uppercase tracking-wide">
-                        {child.schoolLevel}
-                      </span>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="px-2.5 py-0.5 rounded-full bg-primary/10 text-primary text-[9px] font-extrabold uppercase tracking-wide">
+                          {child.schoolLevel}
+                        </span>
+                        {child.dniUrl && (
+                          <a
+                            href={child.dniUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-primary/10 text-primary border border-primary/20 text-[10px] font-bold hover:bg-primary hover:text-white transition-all"
+                          >
+                            <ExternalLink className="w-3 h-3" />
+                            <span>Ver DNI</span>
+                          </a>
+                        )}
+                        {child.certificateUrl ? (
+                          <a
+                            href={child.certificateUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-teal-500/10 text-teal-700 dark:text-teal-400 border border-teal-500/20 text-[10px] font-bold hover:bg-teal-500 hover:text-white transition-all"
+                          >
+                            <ExternalLink className="w-3 h-3" />
+                            <span>Ver Constancia</span>
+                          </a>
+                        ) : (
+                          <span className="text-[10px] text-muted-foreground italic">Sin constancia</span>
+                        )}
+                      </div>
                     </div>
                   ))}
                 </div>
