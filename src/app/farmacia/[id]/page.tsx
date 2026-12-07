@@ -20,7 +20,8 @@ import {
   Info,
   ShieldCheck,
   Sparkles,
-  X
+  X,
+  KeyRound
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/lib/supabase';
@@ -36,12 +37,14 @@ import EditEmployeeModal from '@/components/farmacia/EditEmployeeModal';
 import UpdateReceiptModal from '@/components/farmacia/UpdateReceiptModal';
 import TutorialGuideModal from '@/components/farmacia/TutorialGuideModal';
 import EmployeeTable from '@/components/farmacia/EmployeeTable';
+import ChangePasswordModal from '@/components/shared/ChangePasswordModal';
 
 export default function FarmaciaDashboard({ params }: { params: Promise<{ id: string }> }) {
   const { id: pharmacyId } = use(params);
   const [loading, setLoading] = useState(true);
   const [hasMultiplePharmacies, setHasMultiplePharmacies] = useState(false);
   const [pharmacyName, setPharmacyName] = useState('...');
+  const [isPasswordModalOpen, setIsPasswordModalOpen] = useState(false);
   const [pharmacyCuit, setPharmacyCuit] = useState('...');
   const [pharmacyAddress, setPharmacyAddress] = useState('...');
   const [debtStatus, setDebtStatus] = useState<{ status: PharmacyDebtStatus; label: string }>({ status: 'al_dia', label: 'Al Día' });
@@ -755,6 +758,13 @@ export default function FarmaciaDashboard({ params }: { params: Promise<{ id: st
               <Building2 className="w-4 h-4 text-primary" />
               <span>Editar Perfil</span>
             </button>
+            <button
+              onClick={() => setIsPasswordModalOpen(true)}
+              className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl border border-border text-slate-800 hover:bg-slate-50 text-xs font-bold uppercase tracking-wider transition-all cursor-pointer bg-white shadow-sm"
+            >
+              <KeyRound className="w-4 h-4 text-primary" />
+              <span>Cambiar Clave</span>
+            </button>
             {debtStatus.status === 'con_deuda' ? (
               <span className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-red-500/10 text-red-600 text-xs font-bold shadow-sm animate-pulse">
                 <AlertTriangle className="w-4 h-4" />
@@ -1195,6 +1205,11 @@ export default function FarmaciaDashboard({ params }: { params: Promise<{ id: st
           }
           setShowTutorial(false);
         }}
+      />
+
+      <ChangePasswordModal
+        isOpen={isPasswordModalOpen}
+        onClose={() => setIsPasswordModalOpen(false)}
       />
     </div>
   );

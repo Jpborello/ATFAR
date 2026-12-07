@@ -13,10 +13,12 @@ import {
   Loader2,
   Calendar,
   HeartHandshake,
-  Gift
+  Gift,
+  KeyRound
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import SupportContact from '@/components/shared/SupportContact';
+import ChangePasswordModal from '@/components/shared/ChangePasswordModal';
 
 interface BenefitRequest {
   id: string;
@@ -37,6 +39,7 @@ export default function EmpleadoPortalPage() {
   const [pharmacyName, setPharmacyName] = useState('...');
   const [isLinked, setIsLinked] = useState(false);
   const [requests, setRequests] = useState<BenefitRequest[]>([]);
+  const [isPasswordModalOpen, setIsPasswordModalOpen] = useState(false);
 
   useEffect(() => {
     const fetchEmployeeData = async () => {
@@ -151,6 +154,14 @@ export default function EmpleadoPortalPage() {
 
         <div className="flex items-center gap-3">
           <SupportContact />
+          <button
+            onClick={() => setIsPasswordModalOpen(true)}
+            className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-border text-foreground hover:bg-muted/30 text-xs font-bold transition-all cursor-pointer"
+            title="Cambiar contraseña"
+          >
+            <KeyRound className="w-4 h-4 text-primary" />
+            <span className="hidden sm:inline">Cambiar Clave</span>
+          </button>
           <button
             onClick={handleLogout}
             className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-border text-red-500 hover:bg-red-50/50 text-xs font-bold transition-all"
@@ -328,6 +339,11 @@ export default function EmpleadoPortalPage() {
 
         </div>
       </main>
+
+      <ChangePasswordModal
+        isOpen={isPasswordModalOpen}
+        onClose={() => setIsPasswordModalOpen(false)}
+      />
     </div>
   );
 }

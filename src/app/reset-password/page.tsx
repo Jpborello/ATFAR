@@ -16,8 +16,14 @@ function ResetPasswordContent() {
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [success, setSuccess] = useState(false);
+  const [resendEmail, setResendEmail] = useState('');
+  const [resendLoading, setResendLoading] = useState(false);
+  const [resendSent, setResendSent] = useState(false);
+  const [resendError, setResendError] = useState('');
 
   useEffect(() => {
+    let mounted = true;
+
     async function validateRecoveryLink() {
       try {
         const isConfigured =
@@ -25,30 +31,89 @@ function ResetPasswordContent() {
           !!process.env.NEXT_PUBLIC_SUPABASE_URL;
 
         if (!isConfigured) {
-          setLinkValid(true);
+          if (mounted) setLinkValid(true);
           return;
         }
 
         const params = new URLSearchParams(window.location.search);
         const code = params.get('code');
+        const tokenHash = params.get('token_hash');
+        const type = params.get('type');
 
-        if (code) {
+        if (tokenHash && type === 'recovery') {
+          const { error } = await supabase.auth.verifyOtp({
+            token_hash: tokenHash,
+            type: 'recovery',
+          });
+          if (!error) {
+            window.history.replaceState({}, '', window.location.pathname);
+          }
+        } else if (code) {
           const { error } = await supabase.auth.exchangeCodeForSession(code);
-          if (error) throw error;
+          if (!error) {
+            window.history.replaceState({}, '', window.location.pathname);
+          } else {
+            console.warn('exchangeCodeForSession:', error.message);
+          }
         }
 
-        const { data: { session } } = await supabase.auth.getSession();
-        setLinkValid(!!session);
+        // Dar un breve margen si Supabase está procesando el hash (#access_token=...)
+        let { data: { session } } = await supabase.auth.getSession();
+        if (!session && window.location.hash.includes('access_token')) {
+          await new Promise((r) => setTimeout(r, 400));
+          const retry = await supabase.auth.getSession();
+          session = retry.data.session;
+        }
+
+        if (mounted) {
+          setLinkValid(!!session);
+        }
       } catch (err) {
         console.error('Error validando link de recuperación:', err);
-        setLinkValid(false);
+        const { data: { session } } = await supabase.auth.getSession().catch(() => ({ data: { session: null } }));
+        if (mounted) {
+          setLinkValid(!!session);
+        }
       } finally {
-        setCheckingLink(false);
+        if (mounted) setCheckingLink(false);
       }
     }
 
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      if ((event === 'PASSWORD_RECOVERY' || event === 'SIGNED_IN') && session && mounted) {
+        setLinkValid(true);
+        setCheckingLink(false);
+      }
+    });
+
     validateRecoveryLink();
+
+    return () => {
+      mounted = false;
+      subscription.unsubscribe();
+    };
   }, []);
+
+  const handleResendLink = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setResendError('');
+    setResendLoading(true);
+    try {
+      const cleanEmail = resendEmail.trim().toLowerCase();
+      const { error } = await supabase.auth.resetPasswordForEmail(cleanEmail, {
+        redirectTo: `${window.location.origin}/reset-password`,
+      });
+      if (error) {
+        setResendError('No pudimos enviar el correo. Verificá que la dirección sea correcta o esperá unos segundos.');
+        return;
+      }
+      setResendSent(true);
+    } catch (err) {
+      setResendError(err instanceof Error ? err.message : 'Error al enviar el correo.');
+    } finally {
+      setResendLoading(false);
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -125,12 +190,38 @@ function ResetPasswordContent() {
               <p className="text-sm text-foreground font-semibold">
                 Este link no es válido o ya venció.
               </p>
-              <p className="text-xs text-muted-foreground">
-                Pedí un nuevo link de recuperación desde la pantalla de inicio de sesión.
+              <p className="text-xs text-muted-foreground leading-relaxed">
+                Los links de recuperación son de un solo uso y deben abrirse en el mismo navegador donde los pediste. Podés pedir uno nuevo acá mismo:
               </p>
+              {resendSent ? (
+                <div className="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-700 text-xs font-semibold">
+                  ¡Listo! Te enviamos un nuevo link a <strong>{resendEmail}</strong>. Revisá tu casilla y abrilo en este mismo navegador.
+                </div>
+              ) : (
+                <form onSubmit={handleResendLink} className="space-y-2.5 text-left pt-1">
+                  {resendError && (
+                    <p className="text-xs text-red-500 font-semibold">{resendError}</p>
+                  )}
+                  <input
+                    type="email"
+                    required
+                    value={resendEmail}
+                    onChange={(e) => setResendEmail(e.target.value)}
+                    placeholder="Ingresá tu email"
+                    className="w-full px-4 py-2.5 rounded-xl border border-border bg-background focus:outline-none focus:ring-2 focus:ring-secondary/55 text-sm"
+                  />
+                  <button
+                    type="submit"
+                    disabled={resendLoading}
+                    className="w-full px-5 py-2.5 rounded-xl bg-secondary text-secondary-foreground font-bold hover:bg-secondary/90 transition-all text-xs uppercase tracking-wider disabled:opacity-50 cursor-pointer"
+                  >
+                    {resendLoading ? 'Enviando...' : 'Enviar nuevo link'}
+                  </button>
+                </form>
+              )}
               <Link
                 href="/login"
-                className="inline-flex items-center justify-center px-6 py-2.5 rounded-xl bg-secondary text-secondary-foreground font-bold hover:bg-secondary/90 transition-all text-xs uppercase tracking-wider"
+                className="inline-flex items-center justify-center px-6 py-2 rounded-xl border border-border text-muted-foreground font-bold hover:text-foreground transition-all text-xs uppercase tracking-wider"
               >
                 Volver al login
               </Link>
