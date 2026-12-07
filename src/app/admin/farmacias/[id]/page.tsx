@@ -132,6 +132,7 @@ export default function FarmaciaPerfilAdminPage({ params }: { params: Promise<{ 
   const [newMemberEmail, setNewMemberEmail] = useState('');
   const [addingMember, setAddingMember] = useState(false);
   const [removingMemberId, setRemovingMemberId] = useState<string | null>(null);
+  const [orphaningPharmacy, setOrphaningPharmacy] = useState(false);
   // Desde el listado, "Ver pagos" abre directo esta pestaña (?tab=pagos). La
   // página muestra un loader hasta tener datos, así que leer la URL acá no
   // genera diferencias de hidratación.
@@ -422,6 +423,34 @@ export default function FarmaciaPerfilAdminPage({ params }: { params: Promise<{ 
       toast.error(err instanceof Error ? err.message : 'Error al quitar acceso.');
     } finally {
       setRemovingMemberId(null);
+    }
+  };
+
+  const handleOrphanPharmacy = async () => {
+    const ok = await confirmDialog({
+      title: 'Dejar Farmacia Huérfana',
+      message: `¿Querés desvincular a "${pharmacy?.name}" de toda firma o usuario actual? Sus empleados, boletas y pagos se conservan intactos, y la farmacia quedará disponible para que otra firma de contadores o titular la reclame.`,
+      confirmLabel: 'Sí, desvincular y dejar huérfana',
+      cancelLabel: 'Cancelar',
+      danger: true,
+    });
+    if (!ok) return;
+
+    setOrphaningPharmacy(true);
+    try {
+      const res = await fetch(`/api/admin/pharmacies/${id}/members`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'orphan' }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Error al desvincular la farmacia.');
+      toast.success(data.message || 'Farmacia liberada correctamente.');
+      setReloadKey((k) => k + 1);
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : 'Error al desvincular la farmacia.');
+    } finally {
+      setOrphaningPharmacy(false);
     }
   };
 
@@ -816,9 +845,23 @@ export default function FarmaciaPerfilAdminPage({ params }: { params: Promise<{ 
                     Personas autorizadas a ingresar a este panel para ver nómina, recibos y emitir declaraciones juradas
                   </p>
                 </div>
-                <span className="text-xs font-mono font-bold bg-muted px-3 py-1.5 rounded-xl text-foreground self-start sm:self-auto">
-                  {members.length} {members.length === 1 ? 'usuario vinculado' : 'usuarios vinculados'}
-                </span>
+                <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+                  <span className="text-xs font-mono font-bold bg-muted px-3 py-1.5 rounded-xl text-foreground">
+                    {members.length} {members.length === 1 ? 'usuario vinculado' : 'usuarios vinculados'}
+                  </span>
+                  {members.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={handleOrphanPharmacy}
+                      disabled={orphaningPharmacy}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl border border-red-200 bg-red-50 text-red-700 hover:bg-red-100 text-xs font-bold transition-colors cursor-pointer disabled:opacity-50"
+                      title="Desvincular todos los usuarios y dejar la farmacia disponible para que otra firma la reclame"
+                    >
+                      {orphaningPharmacy && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                      <span>Dejar Huérfana (Liberar)</span>
+                    </button>
+                  )}
+                </div>
               </div>
 
               {/* Formulario para vincular por email */}
@@ -850,7 +893,12 @@ export default function FarmaciaPerfilAdminPage({ params }: { params: Promise<{ 
               {/* Lista de usuarios vinculados */}
               <div className="space-y-3">
                 {members.length === 0 ? (
-                  <p className="text-xs text-muted-foreground text-center py-4">No hay usuarios vinculados a esta farmacia.</p>
+                  <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 text-center space-y-1">
+                    <p className="text-xs font-bold text-amber-900">Farmacia Huérfana (Sin firma vinculada)</p>
+                    <p className="text-[11px] text-amber-800/80">
+                      Está disponible para que otra firma de contadores o titular la reclame desde &quot;Mis Farmacias → Vincular farmacia&quot;, o podés vincular un correo arriba.
+                    </p>
+                  </div>
                 ) : (
                   members.map((m) => {
                     const prof = Array.isArray(m.profiles) ? m.profiles[0] : m.profiles;

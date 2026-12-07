@@ -145,6 +145,23 @@ export async function POST(
 
       if (insertErr) throw insertErr;
 
+      // Si la farmacia estaba huérfana (sin owner_id o sin registrar), la activamos con este titular
+      const { data: currentPharm } = await adminClient
+        .from('pharmacies')
+        .select('owner_id, registered')
+        .eq('id', pharmacyId)
+        .maybeSingle();
+
+      if (!currentPharm?.owner_id || !currentPharm?.registered) {
+        await adminClient
+          .from('pharmacies')
+          .update({
+            owner_id: currentPharm?.owner_id || targetUserId,
+            registered: true,
+          })
+          .eq('id', pharmacyId);
+      }
+
       return NextResponse.json({
         message: 'Usuario vinculado exitosamente a la farmacia.',
         member: newMember,
@@ -156,6 +173,13 @@ export async function POST(
         return NextResponse.json({ error: 'Falta memberId.' }, { status: 400 });
       }
 
+      const { data: targetMember } = await adminClient
+        .from('pharmacy_members')
+        .select('user_id')
+        .eq('id', memberId)
+        .eq('pharmacy_id', pharmacyId)
+        .maybeSingle();
+
       const { error: delErr } = await adminClient
         .from('pharmacy_members')
         .delete()
@@ -164,7 +188,57 @@ export async function POST(
 
       if (delErr) throw delErr;
 
+      // Si el usuario quitado era el owner_id o no quedan miembros, actualizamos owner_id/registered
+      const { data: remaining } = await adminClient
+        .from('pharmacy_members')
+        .select('user_id')
+        .eq('pharmacy_id', pharmacyId)
+        .limit(1);
+
+      if (!remaining || remaining.length === 0) {
+        await adminClient
+          .from('pharmacies')
+          .update({ owner_id: null, registered: false })
+          .eq('id', pharmacyId);
+      } else if (targetMember?.user_id) {
+        const { data: currentPharm } = await adminClient
+          .from('pharmacies')
+          .select('owner_id')
+          .eq('id', pharmacyId)
+          .maybeSingle();
+
+        if (currentPharm?.owner_id === targetMember.user_id) {
+          await adminClient
+            .from('pharmacies')
+            .update({ owner_id: remaining[0].user_id })
+            .eq('id', pharmacyId);
+        }
+      }
+
       return NextResponse.json({ message: 'Vinculación eliminada correctamente.' });
+    }
+
+    if (action === 'orphan') {
+      const { error: delAllErr } = await adminClient
+        .from('pharmacy_members')
+        .delete()
+        .eq('pharmacy_id', pharmacyId);
+
+      if (delAllErr) throw delAllErr;
+
+      const { error: updateErr } = await adminClient
+        .from('pharmacies')
+        .update({
+          owner_id: null,
+          registered: false,
+        })
+        .eq('id', pharmacyId);
+
+      if (updateErr) throw updateErr;
+
+      return NextResponse.json({
+        message: 'La farmacia fue desvinculada y quedó huérfana, lista para que otra firma la reclame.',
+      });
     }
 
     return NextResponse.json({ error: 'Acción no soportada.' }, { status: 400 });
