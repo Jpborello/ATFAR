@@ -54,7 +54,7 @@ export default function AdminCajasNavidenasPage() {
     fetchRequests();
   }, []);
 
-  const handleUpdateStatus = async (id: string, newStatus: 'approved' | 'rejected' | 'pending') => {
+  const handleUpdateStatus = async (id: string, newStatus: 'approved' | 'rejected' | 'pending' | 'delivered') => {
     setActionLoading(id);
     try {
       const { error } = await supabase
@@ -68,7 +68,9 @@ export default function AdminCajasNavidenasPage() {
         setSelectedRequest((prev) => (prev ? { ...prev, status: newStatus } : null));
       }
       toast.success(
-        newStatus === 'approved'
+        newStatus === 'delivered'
+          ? 'Caja navideña marcada como ENTREGADA.'
+          : newStatus === 'approved'
           ? 'Inscripción aprobada.'
           : newStatus === 'rejected'
           ? 'Inscripción rechazada.'
@@ -151,7 +153,15 @@ export default function AdminCajasNavidenasPage() {
       escapeCsv(r.metadata?.affiliate_phone || ''),
       escapeCsv(r.metadata?.pharmacy_name || ''),
       escapeCsv(r.metadata?.pharmacy_locality || r.metadata?.pharmacy_address || ''),
-      escapeCsv(r.status === 'approved' ? 'Aprobada' : r.status === 'rejected' ? 'Rechazada' : 'Pendiente'),
+      escapeCsv(
+        r.status === 'delivered'
+          ? 'Entregada'
+          : r.status === 'approved'
+          ? 'Aprobada'
+          : r.status === 'rejected'
+          ? 'Rechazada'
+          : 'Pendiente'
+      ),
       escapeCsv(r.created_at ? new Date(r.created_at).toLocaleDateString('es-AR') : ''),
       escapeCsv(r.attachment_url || ''),
     ]);
@@ -169,6 +179,7 @@ export default function AdminCajasNavidenasPage() {
   const totalCount = requests.length;
   const pendingCount = requests.filter((r) => r.status === 'pending').length;
   const approvedCount = requests.filter((r) => r.status === 'approved').length;
+  const deliveredCount = requests.filter((r) => r.status === 'delivered').length;
   const rejectedCount = requests.filter((r) => r.status === 'rejected').length;
 
   const filteredRequests = requests.filter((req) => {
@@ -216,7 +227,7 @@ export default function AdminCajasNavidenasPage() {
       </div>
 
       {/* Stats Summary */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
         <div className="bg-card border border-border rounded-2xl p-5 shadow-sm space-y-1">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">Total Inscriptos</span>
@@ -237,6 +248,13 @@ export default function AdminCajasNavidenasPage() {
             <CheckCircle2 className="w-4 h-4 text-emerald-500" />
           </div>
           <span className="text-2xl font-black text-emerald-600 block">{approvedCount}</span>
+        </div>
+        <div className="bg-card border border-indigo-200 bg-indigo-50/40 rounded-2xl p-5 shadow-sm space-y-1">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-bold text-indigo-700 uppercase tracking-wider">Entregadas</span>
+            <PackageCheck className="w-4 h-4 text-indigo-600" />
+          </div>
+          <span className="text-2xl font-black text-indigo-700 block">{deliveredCount}</span>
         </div>
         <div className="bg-card border border-border rounded-2xl p-5 shadow-sm space-y-1">
           <div className="flex items-center justify-between">
@@ -267,6 +285,7 @@ export default function AdminCajasNavidenasPage() {
           <option value="all">Todos los estados</option>
           <option value="pending">Pendientes</option>
           <option value="approved">Aprobadas</option>
+          <option value="delivered">Entregadas</option>
           <option value="rejected">Rechazadas</option>
         </select>
       </div>
@@ -327,18 +346,37 @@ export default function AdminCajasNavidenasPage() {
                     <td className="py-4 px-6">
                       <span
                         className={`inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-extrabold uppercase tracking-wide border ${
-                          req.status === 'approved'
+                          req.status === 'delivered'
+                            ? 'bg-indigo-500/10 text-indigo-700 border-indigo-500/25'
+                            : req.status === 'approved'
                             ? 'bg-emerald-500/10 text-emerald-600 border-emerald-500/20'
                             : req.status === 'rejected'
                             ? 'bg-red-500/10 text-red-600 border-red-500/20'
                             : 'bg-amber-500/10 text-amber-600 border-amber-500/20'
                         }`}
                       >
-                        {req.status === 'approved' ? 'Aprobada' : req.status === 'rejected' ? 'Rechazada' : 'Pendiente'}
+                        {req.status === 'delivered'
+                          ? 'Entregada'
+                          : req.status === 'approved'
+                          ? 'Aprobada'
+                          : req.status === 'rejected'
+                          ? 'Rechazada'
+                          : 'Pendiente'}
                       </span>
                     </td>
                     <td className="py-4 px-6 text-right">
                       <div className="flex items-center justify-end gap-1.5">
+                        {req.status !== 'delivered' && req.status !== 'rejected' && (
+                          <button
+                            onClick={() => handleUpdateStatus(req.id, 'delivered')}
+                            disabled={actionLoading === req.id}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 text-[10px] font-bold uppercase tracking-wide transition-all shadow-sm cursor-pointer disabled:opacity-50"
+                            title="Marcar caja como entregada"
+                          >
+                            <PackageCheck className="w-3.5 h-3.5" />
+                            <span>Entregado</span>
+                          </button>
+                        )}
                         <button
                           onClick={() => {
                             setSelectedRequest(req);
@@ -475,9 +513,9 @@ export default function AdminCajasNavidenasPage() {
             </div>
 
             {/* Actions Footer */}
-            <div className="p-6 border-t border-border bg-muted/30 flex items-center justify-end gap-2">
+            <div className="p-6 border-t border-border bg-muted/30 flex flex-wrap items-center justify-between gap-2">
               {selectedRequest.status === 'pending' ? (
-                <>
+                <div className="flex flex-wrap items-center justify-end gap-2 w-full">
                   <button
                     onClick={() => handleUpdateStatus(selectedRequest.id, 'rejected')}
                     disabled={actionLoading === selectedRequest.id}
@@ -490,29 +528,55 @@ export default function AdminCajasNavidenasPage() {
                     disabled={actionLoading === selectedRequest.id}
                     className="px-4 py-2.5 rounded-xl bg-emerald-500 text-white hover:bg-emerald-600 text-xs font-extrabold uppercase tracking-wide transition-all shadow-md disabled:opacity-50 cursor-pointer"
                   >
-                    Aprobar Inscripción
+                    Aprobar
                   </button>
-                </>
-              ) : (
-                <div className="flex items-center gap-2 text-xs font-bold">
-                  <span className="text-muted-foreground">Estado:</span>
-                  <span
-                    className={`px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider ${
-                      selectedRequest.status === 'approved'
-                        ? 'bg-emerald-500/10 text-emerald-600'
-                        : 'bg-red-500/10 text-red-600'
-                    }`}
-                  >
-                    {selectedRequest.status === 'approved' ? 'Aprobada' : 'Rechazada'}
-                  </span>
                   <button
-                    onClick={() => handleUpdateStatus(selectedRequest.id, 'pending')}
+                    onClick={() => handleUpdateStatus(selectedRequest.id, 'delivered')}
                     disabled={actionLoading === selectedRequest.id}
-                    className="ml-2 text-[10px] text-primary hover:underline bg-transparent border-0 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-indigo-600 text-white hover:bg-indigo-700 text-xs font-extrabold uppercase tracking-wide transition-all shadow-md disabled:opacity-50 cursor-pointer"
                   >
-                    Reabrir auditoría
+                    <PackageCheck className="w-4 h-4" />
+                    <span>Marcar Entregado</span>
                   </button>
                 </div>
+              ) : (
+                <>
+                  <div className="flex items-center gap-2 text-xs font-bold">
+                    <span className="text-muted-foreground">Estado:</span>
+                    <span
+                      className={`px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider ${
+                        selectedRequest.status === 'delivered'
+                          ? 'bg-indigo-500/10 text-indigo-700'
+                          : selectedRequest.status === 'approved'
+                          ? 'bg-emerald-500/10 text-emerald-600'
+                          : 'bg-red-500/10 text-red-600'
+                      }`}
+                    >
+                      {selectedRequest.status === 'delivered'
+                        ? 'Entregada'
+                        : selectedRequest.status === 'approved'
+                        ? 'Aprobada'
+                        : 'Rechazada'}
+                    </span>
+                    <button
+                      onClick={() => handleUpdateStatus(selectedRequest.id, 'pending')}
+                      disabled={actionLoading === selectedRequest.id}
+                      className="ml-2 text-[10px] text-primary hover:underline bg-transparent border-0 cursor-pointer"
+                    >
+                      Reabrir auditoría
+                    </button>
+                  </div>
+                  {selectedRequest.status === 'approved' && (
+                    <button
+                      onClick={() => handleUpdateStatus(selectedRequest.id, 'delivered')}
+                      disabled={actionLoading === selectedRequest.id}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 text-white hover:bg-indigo-700 text-xs font-extrabold uppercase tracking-wide transition-all shadow-md disabled:opacity-50 cursor-pointer"
+                    >
+                      <PackageCheck className="w-4 h-4" />
+                      <span>Marcar Entregado</span>
+                    </button>
+                  )}
+                </>
               )}
             </div>
           </div>

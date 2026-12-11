@@ -141,7 +141,7 @@ export interface BenefitRequest {
   id: string;
   employee_id?: string;
   benefit_type: string;
-  status: 'pending' | 'approved' | 'rejected';
+  status: 'pending' | 'approved' | 'rejected' | 'delivered';
   attachment_url?: string;
   metadata?: BenefitRequestMetadata;
   created_at?: string;

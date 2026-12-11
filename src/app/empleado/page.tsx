@@ -24,7 +24,7 @@ interface BenefitRequest {
   id: string;
   type: string;
   date: string;
-  status: 'pending' | 'approved' | 'rejected';
+  status: 'pending' | 'approved' | 'rejected' | 'delivered';
 }
 
 const BENEFIT_LABELS: Record<string, string> = {
@@ -332,7 +332,12 @@ export default function EmpleadoPortalPage() {
                   </div>
 
                   <div className="flex items-center gap-2">
-                    {req.status === 'approved' ? (
+                    {req.status === 'delivered' ? (
+                      <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 text-xs font-bold shadow-sm">
+                        <CheckCircle2 className="w-4 h-4" />
+                        <span>Entregado</span>
+                      </div>
+                    ) : req.status === 'approved' ? (
                       <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-xs font-bold shadow-sm">
                         <CheckCircle2 className="w-4 h-4" />
                         <span>Aprobado / Listo</span>
