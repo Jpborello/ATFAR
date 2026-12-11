@@ -100,12 +100,16 @@ export default function AddEmployeeModal({
                 <label className="text-sm font-bold text-slate-800 block mb-1.5">CUIL del Empleado *</label>
                 <input 
                   type="text" 
+                  inputMode="numeric"
                   value={cuil} 
-                  onChange={(e) => setCuil(e.target.value)} 
-                  placeholder="Ej: 20-12345678-9"
+                  onChange={(e) => setCuil(e.target.value.replace(/\D/g, '').slice(0, 11))} 
+                  placeholder="Ej: 20123456789"
                   className="w-full rounded-xl border border-border px-4 py-2.5 bg-background text-base sm:text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-primary/20 text-[#0f172a]"
                   required
                 />
+                <span className="text-[11px] text-slate-500 font-semibold mt-1 block">
+                  Ingresá los 11 dígitos sin guiones ni espacios.
+                </span>
               </div>
               <div>
                 <label className="text-sm font-bold text-slate-800 block mb-1.5">Fecha de Ingreso *</label>

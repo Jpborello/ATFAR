@@ -966,7 +966,9 @@ export default function FarmaciaPerfilAdminPage({ params }: { params: Promise<{ 
                   <Users className="w-5 h-5 text-secondary" />
                   Nómina Activa de Empleados Declarada
                 </h2>
-                <p className="text-xs text-muted-foreground mt-0.5">Categorización, antigüedad y estado gremial del personal de la farmacia</p>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  Categorización, antigüedad y estado gremial del personal de la farmacia. <span className="font-semibold text-foreground/80">Los CUIL de los empleados deben cargarse sin guiones (11 dígitos).</span>
+                </p>
               </div>
               <span className="text-xs font-mono font-bold bg-muted px-3 py-1.5 rounded-xl text-foreground self-start sm:self-auto">
                 Total: {employees.length} trabajadores

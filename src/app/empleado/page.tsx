@@ -82,11 +82,27 @@ export default function EmpleadoPortalPage() {
       setEmployeeName(profile.full_name || 'Afiliado');
 
       // Traer la fila real de nómina vinculada a este usuario (ver claim_employee_profile)
-      const { data: employeeRow } = await supabase
+      let { data: employeeRow } = await supabase
         .from('employees')
         .select('cuil, is_affiliate, pharmacies(name)')
         .eq('user_id', session.user.id)
         .maybeSingle();
+
+      // Si aún no está vinculado (ej. diferencia de guiones en CUIL o cargado después del registro),
+      // intentamos auto-vincular por CUIL/DNI normalizado en el servidor.
+      if (!employeeRow) {
+        try {
+          const syncRes = await fetch('/api/employee/sync', { method: 'POST' });
+          if (syncRes.ok) {
+            const syncData = await syncRes.json();
+            if (syncData.linked && syncData.employee) {
+              employeeRow = syncData.employee;
+            }
+          }
+        } catch {
+          // Ignorar error de red y mostrar estado pendiente
+        }
+      }
 
       if (employeeRow) {
         setIsLinked(true);
